@@ -12,6 +12,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,8 +36,9 @@ final class Net {
         return o.toString("UTF-8");
     }
 
-    private static JSONArray rows(String service, String query) throws IOException, JSONException {
-        HttpURLConnection c = (HttpURLConnection) new URL(NEIS + service + "?Type=json&pIndex=1&pSize=5" + query).openConnection();
+    private static JSONArray rows(Store s, String service, String query) throws IOException, JSONException {
+        String key = s.get("neis");
+        HttpURLConnection c = (HttpURLConnection) new URL(NEIS + service + "?Type=json&pIndex=1&pSize=" + (key.isEmpty() ? "5" : "100&KEY=" + enc(key)) + query).openConnection();
         c.setConnectTimeout(8000); c.setReadTimeout(10000);
         try {
             JSONArray a = new JSONObject(read(c)).optJSONArray(service);
@@ -50,7 +53,7 @@ final class Net {
         String name = s.get("school"), region = s.get("region"), id = name + "|" + region;
         if (name.isEmpty()) throw new Fail("비서 앱에서 학교 이름을 먼저 정해 주세요.");
         if (s.get("codeFor").equals(id)) return new JSONObject(s.get("code"));
-        JSONArray r = rows("schoolInfo", "&SCHUL_NM=" + enc(name));
+        JSONArray r = rows(s, "schoolInfo", "&SCHUL_NM=" + enc(name));
         List<JSONObject> hit = new ArrayList<>();
         for (int i = 0; i < r.length(); i++) {
             JSONObject o = r.getJSONObject(i);
@@ -71,7 +74,7 @@ final class Net {
     private static String at(JSONObject o) { return "&ATPT_OFCDC_SC_CODE=" + o.optString("ATPT_OFCDC_SC_CODE") + "&SD_SCHUL_CODE=" + o.optString("SD_SCHUL_CODE"); }
 
     static String meal(Store s, LocalDate d) throws IOException, JSONException, Fail {
-        JSONArray r = rows("mealServiceDietInfo", at(school(s)) + "&MLSV_YMD=" + d.format(YMD));
+        JSONArray r = rows(s, "mealServiceDietInfo", at(school(s)) + "&MLSV_YMD=" + d.format(YMD));
         if (r.length() == 0) return Say.day(d) + "에는 올라온 급식이 없어요.";
         StringBuilder b = new StringBuilder(Say.day(d)).append(" 급식이에요.");
         for (int i = 0; i < r.length(); i++) {
@@ -82,16 +85,34 @@ final class Net {
         return b.toString();
     }
 
-    static String timetable(Store s, LocalDate d) throws IOException, JSONException, Fail {
+    /** 그날의 교시별 수업. 나이스는 날짜마다 시간표가 따로 있어서 바뀐 수업도 들어 있다. */
+    private static Map<Integer, String> lessons(Store s, LocalDate d) throws IOException, JSONException, Fail {
         JSONObject c = school(s);
-        String grade = s.get("grade").replaceAll("\\D", ""), cls = s.get("cls");
+        String grade = s.get("grade").replaceAll("\\D", ""), cls = s.get("cls").replaceAll("반$", "").trim(), dept = s.get("dept");
         if (grade.isEmpty() || cls.isEmpty()) throw new Fail("비서 앱에서 학년과 반을 정해 주세요.");
         String kind = c.optString("SCHUL_KND_SC_NM"), service = kind.startsWith("초") ? "elsTimetable" : kind.startsWith("중") ? "misTimetable" : "hisTimetable";
-        JSONArray r = rows(service, at(c) + "&ALL_TI_YMD=" + d.format(YMD) + "&GRADE=" + grade + "&CLASS_NM=" + enc(cls));
-        if (r.length() == 0) return Say.day(d) + "에는 올라온 시간표가 없어요.";
+        JSONArray r = rows(s, service, at(c) + "&ALL_TI_YMD=" + d.format(YMD) + "&GRADE=" + grade + "&CLASS_NM=" + enc(cls) + (dept.isEmpty() ? "" : "&DDDEP_NM=" + enc(dept)));
+        Map<Integer, String> m = new TreeMap<>();
+        for (int i = 0; i < r.length(); i++) {
+            JSONObject o = r.getJSONObject(i);
+            int p = o.optInt("PERIO");
+            String t = o.optString("ITRT_CNTNT").replaceAll("^[-*\\s]+", "").trim();
+            if (dept.isEmpty() && m.containsKey(p) && !m.get(p).equals(t)) throw new Fail("같은 반 번호가 여러 학과에 있어요. 비서 앱에서 학과를 적어 주세요.");
+            if (p > 0 && !t.isEmpty()) m.put(p, t);
+        }
+        return m;
+    }
+
+    static String timetable(Store s, LocalDate d) throws IOException, JSONException, Fail {
+        Map<Integer, String> now = lessons(s, d);
+        if (now.isEmpty()) return Say.day(d) + "에는 올라온 시간표가 없어요.";
         StringBuilder b = new StringBuilder(Say.day(d)).append(" 시간표예요.\n");
-        for (int i = 0; i < r.length(); i++) b.append(i > 0 ? ", " : "").append(r.getJSONObject(i).optString("PERIO")).append("교시 ").append(r.getJSONObject(i).optString("ITRT_CNTNT").replaceAll("^-", ""));
-        if (r.length() == 5) b.append("\n6교시부터는 가져올 수 없어요.");
+        for (Map.Entry<Integer, String> e : now.entrySet()) b.append(e.getKey() > now.keySet().iterator().next() ? ", " : "").append(e.getKey()).append("교시 ").append(e.getValue());
+        Map<Integer, String> was = lessons(s, d.minusWeeks(1));
+        List<String> diff = new ArrayList<>();
+        for (Map.Entry<Integer, String> e : now.entrySet()) if (was.containsKey(e.getKey()) && !was.get(e.getKey()).equals(e.getValue())) diff.add(e.getKey() + "교시가 " + was.get(e.getKey()) + "에서 " + e.getValue());
+        if (!diff.isEmpty()) b.append("\n지난주와 달라졌어요. ").append(diff.size() > 3 ? diff.size() + "개 교시가 바뀌었어요." : String.join(", ", diff) + "로 바뀌었어요.");
+        if (s.get("neis").isEmpty() && now.size() == 5) b.append("\n6교시부터는 나이스 인증키를 넣어야 볼 수 있어요.");
         return b.toString();
     }
 

@@ -8,7 +8,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -26,7 +25,7 @@ import java.util.List;
 /** 설정과 할 일 */
 public final class MainActivity extends Activity {
     private Store s; private LinearLayout box, list; private Switch wake; private float d; private boolean wantWake;
-    private final String[] keys = {"name", "call", "school", "region", "grade", "cls"};
+    private final String[] keys = {"name", "call", "school", "region", "grade", "cls", "dept", "neis"};
     private final EditText[] fields = new EditText[keys.length];
 
     @Override protected void onCreate(Bundle b) {
@@ -44,12 +43,10 @@ public final class MainActivity extends Activity {
         wake = new Switch(this); wake.setText("이름 부르면 듣기 (시험 기능)"); wake.setTextSize(17); wake.setTextColor(0xFF17171A); wake.setPadding(0, (int) (14 * d), 0, (int) (6 * d)); box.addView(wake);
         wake.setOnClickListener(x -> wake(wake.isChecked()));
         text("켜 두면 마이크를 계속 써서 배터리가 빨리 닳고, 휴대폰에 따라 듣기 시작하는 소리가 되풀이될 수 있어요. 휴대폰을 껐다 켜면 다시 켜야 해요.", 14, false);
-        button("다른 앱 위에 표시 허용하기", () -> open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())), new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)));
-        text("이름을 불러서 다른 앱을 열게 할 때만 필요해요.", 14, false);
         text("나와 학교", 20, true);
-        String[] hint = {"비서 이름 (예: 하루)", "나를 부를 말 (예: 대장님)", "학교 이름 (예: 한빛중학교)", "지역 (예: 서울 강남구)", "학년", "반"};
+        String[] hint = {"비서 이름 (예: 하루)", "나를 부를 말 (예: 대장님)", "학교 이름 (예: 한빛중학교)", "지역 (예: 서울 강남구)", "학년", "반", "학과 (특성화고만)", "나이스 인증키 (선택)"};
         for (int i = 0; i < keys.length; i++) fields[i] = field(hint[i], s.get(keys[i]), i == 4 ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT);
-        text("급식과 시간표를 나이스 교육정보 개방 포털에서 가져와요.", 14, false);
+        text("급식과 시간표를 나이스 교육정보 개방 포털에서 가져와요. 시간표는 날짜마다 새로 받아서 바뀐 수업도 알려줘요. 6교시부터 보려면 open.neis.go.kr에서 무료 인증키를 받아 넣어 주세요.", 14, false);
         button("저장", () -> { store(); toast("저장했어요."); });
         text("Claude에게 물어보기", 20, true);
         text("키가 없으면 어려운 질문은 Claude 앱으로 넘겨요. API 키를 넣으면 여기서 바로 답하지만, 쓴 만큼 요금이 나오고 질문과 남은 할 일이 Anthropic으로 전송돼요.", 15, false);

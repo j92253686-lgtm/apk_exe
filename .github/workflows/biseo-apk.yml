@@ -12,14 +12,30 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
-      # 같은 서명 키를 계속 써야 새 버전을 덮어 설치할 수 있다
+      # 서명 키와 비밀번호는 저장소에 올리지 않는다. 같은 키를 계속 써야 새 버전을 덮어 설치할 수 있다
       - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: biseo-debug-key-v1 }
+        with: { path: ~/biseo-key, key: biseo-release-key-v1 }
+      - name: 서명 키 준비
+        run: |
+          mkdir -p ~/biseo-key && chmod 700 ~/biseo-key && cd ~/biseo-key
+          if [ ! -f key.jks ]; then
+            openssl rand -hex 24 > pass
+            keytool -genkeypair -keystore key.jks -storetype PKCS12 -storepass:file pass -alias biseo -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Biseo"
+          fi
+          echo "::add-mask::$(cat pass)"
+          echo "BISEO_KEY_PASS=$(cat pass)" >> "$GITHUB_ENV"
+          echo "BISEO_KEYSTORE=$HOME/biseo-key/key.jks" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - run: gradle --no-daemon assembleDebug
+      - run: gradle --no-daemon assembleRelease
         working-directory: biseo
-      - run: cp biseo/app/build/outputs/apk/debug/app-debug.apk biseo.apk
+      - run: cp biseo/app/build/outputs/apk/release/app-release.apk biseo.apk
+      - name: 서명 확인
+        run: |
+          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $B/apksigner verify --verbose --print-certs biseo.apk | grep -E 'Verified|SHA-256'
+          ! $B/aapt2 dump badging biseo.apk | grep -q application-debuggable
+          sha256sum biseo.apk
       - uses: actions/upload-artifact@v4
         with: { name: biseo-apk, path: biseo.apk }
       - name: 내려받기 링크 새로 고치기
@@ -27,3 +43,4 @@ jobs:
         run: |
           gh release view biseo >/dev/null 2>&1 || gh release create biseo --title "비서 앱" --notes "biseo.apk를 휴대폰에서 내려받아 설치하세요."
           gh release upload biseo biseo.apk --clobber
+          gh release edit biseo --notes "biseo.apk를 휴대폰에서 내려받아 설치하세요. SHA-256: $(sha256sum biseo.apk | cut -d' ' -f1)"

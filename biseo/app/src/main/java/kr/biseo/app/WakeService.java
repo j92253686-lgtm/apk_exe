@@ -12,7 +12,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.provider.Settings;
 import android.speech.SpeechRecognizer;
 
 /** 이름을 부르면 듣는다(시험 기능). 직접 켤 때만 돌고, 켜 둔 동안 알림이 떠 있으며 거기서 끌 수 있다. */
@@ -44,6 +43,14 @@ public final class WakeService extends Service implements Voice.Ear {
     @Override public void onDestroy() { on = false; h.removeCallbacksAndMessages(null); if (v != null) v.close(); super.onDestroy(); }
     @Override public IBinder onBind(Intent i) { return null; }
 
+    /** 다른 화면을 멋대로 열지 않고, 누르면 열리는 알림을 띄운다 */
+    private void ask(Brain.Reply r) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("open", "눌러서 열기", NotificationManager.IMPORTANCE_HIGH));
+        nm.notify(2, new Notification.Builder(this, "open").setSmallIcon(R.drawable.ic_mic).setContentTitle(r.text).setContentText("누르면 열려요").setAutoCancel(true).setTimeoutAfter(60000)
+            .setContentIntent(PendingIntent.getActivity(this, 4, r.go, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+    }
+
     private void loop(long wait) {
         h.removeCallbacksAndMessages(null); busy = false;
         h.postDelayed(() -> { if (!on) return; if (TalkActivity.showing) loop(1500); else v.listen(); }, wait);
@@ -67,9 +74,8 @@ public final class WakeService extends Service implements Voice.Ear {
         Brain.run(this, cmd, r -> {
             if (!on) return;
             if (r.stop) { follow = 0; loop(200); return; }
-            boolean may = r.go == null || Settings.canDrawOverlays(this);
-            v.say(may ? r.text : "화면을 열려면 비서 앱에서 다른 앱 위에 표시를 허용해 주세요.", () -> {
-                if (r.go != null && may) try { startActivity(r.go); } catch (RuntimeException ignored) { }
+            if (r.go != null) ask(r);
+            v.say(r.go == null ? r.text : r.text + " 알림을 눌러 주세요.", () -> {
                 follow = System.currentTimeMillis() + 12000; loop(200);
             });
         });

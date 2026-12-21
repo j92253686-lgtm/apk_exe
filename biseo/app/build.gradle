@@ -7,7 +7,19 @@ android {
         minSdk 26
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName '1.0'
+        versionName '1.1'
     }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('BISEO_KEYSTORE') ?: 'none.jks')
+            storePassword System.getenv('BISEO_KEY_PASS')
+            keyAlias 'biseo'
+            keyPassword System.getenv('BISEO_KEY_PASS')
+        }
+    }
+    buildTypes {
+        release { debuggable false; minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    lint { checkReleaseBuilds false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
