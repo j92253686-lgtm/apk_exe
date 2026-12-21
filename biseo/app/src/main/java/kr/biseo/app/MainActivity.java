@@ -35,14 +35,12 @@ public final class MainActivity extends Activity {
         ScrollView sc = new ScrollView(this); sc.setFitsSystemWindows(true); sc.setBackgroundColor(0xFFFFFFFF);
         box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); int p = (int) (20 * d); box.setPadding(p, p, p, p * 2); sc.addView(box); setContentView(sc);
         text("비서", 30, true); text("앱을 열지 않고 불러서 바로 시켜요.", 16, false);
+        button("처음 설정 이어서 하기", () -> { s.put("step", "0"); setup(); });
         button("지금 말해 보기", () -> startActivity(new Intent(this, TalkActivity.class)));
         text("앱 밖에서 부르기", 20, true);
         text("기본 비서로 정하면 홈 버튼이나 측면 버튼을 길게 눌러 부를 수 있어요. 휴대폰마다 누르는 버튼이 달라요.", 15, false);
-        button("기본 비서로 정하기", () -> open(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)));
-        button("홈 화면에 마이크 버튼 놓기", () -> {
-            AppWidgetManager m = getSystemService(AppWidgetManager.class);
-            if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, TalkWidget.class), null, null)) toast("홈 화면을 길게 눌러 위젯에서 비서를 골라 주세요.");
-        });
+        button("기본 비서로 정하기", this::assistant);
+        button("홈 화면에 마이크 버튼 놓기", this::pin);
         wake = new Switch(this); wake.setText("이름 부르면 듣기 (시험 기능)"); wake.setTextSize(17); wake.setTextColor(0xFF17171A); wake.setPadding(0, (int) (14 * d), 0, (int) (6 * d)); box.addView(wake);
         wake.setOnClickListener(x -> wake(wake.isChecked()));
         text("켜 두면 마이크를 계속 써서 배터리가 빨리 닳고, 휴대폰에 따라 듣기 시작하는 소리가 되풀이될 수 있어요. 휴대폰을 껐다 켜면 다시 켜야 해요.", 14, false);
@@ -61,11 +59,27 @@ public final class MainActivity extends Activity {
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); box.addView(list);
         text("이렇게 말해 보세요", 20, true);
         text("금요일까지 영어 단어 외우기 추가해줘\n오늘 급식 뭐야\n내일 시간표 알려줘\n25분 타이머\n내일 아침 7시에 깨워줘\n유튜브 열어줘\n손전등 켜줘\n상태 보고", 16, false);
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) ask();
     }
 
-    @Override protected void onResume() { super.onResume(); wake.setChecked(WakeService.on); tasks(); }
+    @Override protected void onResume() { super.onResume(); wake.setChecked(WakeService.on); tasks(); setup(); }
     @Override protected void onPause() { super.onPause(); store(); }
+
+    private void pin() {
+        AppWidgetManager m = getSystemService(AppWidgetManager.class);
+        if (!m.isRequestPinAppWidgetSupported() || !m.requestPinAppWidget(new ComponentName(this, TalkWidget.class), null, null)) toast("홈 화면을 길게 눌러 위젯에서 비서를 골라 주세요.");
+    }
+    private void assistant() { open(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)); }
+
+    /** 처음 열면 마이크, 기본 비서, 홈 화면 버튼을 차례로 띄운다. 돌아올 때마다 다음 단계로 간다. */
+    private void setup() {
+        switch (s.get("step")) {
+            case "", "0" -> { s.put("step", "1"); if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) ask(); else setup(); }
+            case "1" -> { s.put("step", "2"); toast("디지털 어시스턴트 앱에서 비서를 고른 뒤 뒤로 가기를 눌러 주세요."); assistant(); }
+            case "2" -> { s.put("step", "3"); box.postDelayed(() -> { try { pin(); } catch (IllegalStateException ignored) { } }, 700); }
+            case "3" -> { s.put("step", "4"); if (s.get("school").isEmpty()) toast("이제 아래에서 이름과 학교를 써 주세요."); }
+            default -> { }
+        }
+    }
 
     private void ask() {
         requestPermissions(Build.VERSION.SDK_INT >= 33 ? new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS} : new String[]{Manifest.permission.RECORD_AUDIO}, 1);

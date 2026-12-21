@@ -9,8 +9,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       # 같은 서명 키를 계속 써야 새 버전을 덮어 설치할 수 있다
       - uses: actions/cache@v4
