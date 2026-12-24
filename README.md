@@ -11,3 +11,16 @@
 - 그 밖의 질문: Claude API 키를 넣으면 비서가 답하고, 없으면 Claude 앱으로 넘깁니다. 키는 휴대폰 안에 암호화해 두며 이 저장소에는 올리지 않습니다.
 
 `biseo/`를 고쳐 올리면 GitHub Actions가 APK를 만들어 Releases의 `biseo`에 올립니다.
+
+## vachur-desktop
+3파츠 리깅 버츄얼(vachur)의 Windows 앱(Electron).
+
+- 빌드: `main`에 푸시하거나 Actions에서 **Vachur 데스크톱 exe 빌드** 실행 → Releases / Artifacts에 exe 생성
+- 빌드할 때 `vachur` 저장소의 최신 웹앱과 얼굴 인식 모델을 넣어서 오프라인으로도 트래킹돼요
+- 로컬 빌드: `cd vachur-desktop && npm install && npm run dist`
+
+### 사용법
+1. `카메라 시작` → 정면을 보면 자동 보정
+2. `H` UI 숨기기, `C` 정면 보정, `G`/`B` 그린/블루 배경
+3. OBS: 윈도우 캡처(Vachur) → 필터 → 크로마 키(초록)
+4. 보기 메뉴(Alt): 항상 위에, 창 크기 1280×720 / 1920×1080

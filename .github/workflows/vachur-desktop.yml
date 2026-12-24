@@ -1,0 +1,63 @@
+name: Vachur 데스크톱 exe 빌드
+
+on:
+  push:
+    branches: [main]
+    paths: ['vachur-desktop/**', '.github/workflows/vachur-desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: vachur-desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: vachur 저장소의 최신 웹앱 가져오기
+        shell: bash
+        run: |
+          if git clone --depth 1 https://github.com/${{ github.repository_owner }}/vachur ../vachur-web; then
+            for f in index.html app.js rig.js tracker.js style.css manifest.json; do cp ../vachur-web/$f app/; done
+            rm -rf app/assets && cp -r ../vachur-web/assets app/assets
+            echo "최신 웹앱 반영"
+          else
+            echo "vachur 저장소를 못 가져와서 들어있는 복사본으로 빌드"
+          fi
+
+      - name: 의존성 설치
+        run: npm install
+
+      - name: 얼굴 인식 모델 포함 (오프라인 실행)
+        shell: bash
+        run: |
+          mkdir -p app/vendor/mediapipe
+          curl -L --fail -o app/vendor/mediapipe/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+
+      - name: exe 빌드
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vachur-windows
+          path: vachur-desktop/dist/*.exe
+
+      - name: 릴리스에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vachur-v${{ github.run_number }}
+          name: Vachur 데스크톱 v${{ github.run_number }}
+          files: vachur-desktop/dist/*.exe
+          body: |
+            - `Vachur-1.1.0-portable.exe`: 설치 없이 바로 실행
+            - `Vachur-1.1.0-setup.exe`: 설치형

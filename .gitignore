@@ -4,3 +4,9 @@ local.properties
 *.apk
 *.keystore
 *.jks
+
+# vachur-desktop
+node_modules/
+vachur-desktop/dist/
+vachur-desktop/app/vendor/
+!vachur-desktop/build/

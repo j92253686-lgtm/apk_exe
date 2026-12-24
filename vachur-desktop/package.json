@@ -1,0 +1,37 @@
+{
+  "name": "vachur",
+  "productName": "Vachur",
+  "version": "1.1.0",
+  "description": "3파츠 리깅 버츄얼 (얼굴 트래킹)",
+  "main": "main.js",
+  "author": "j92253686-lgtm",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "vendor": "node scripts/vendor.js",
+    "dist": "node scripts/vendor.js && electron-builder --win portable nsis --x64"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "0.10.21",
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.vachur.app",
+    "productName": "Vachur",
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": {
+      "target": ["portable", "nsis"],
+      "icon": "build/icon.ico"
+    },
+    "portable": { "artifactName": "Vachur-${version}-portable.exe" },
+    "nsis": {
+      "artifactName": "Vachur-${version}-setup.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Vachur"
+    }
+  }
+}
