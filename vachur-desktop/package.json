@@ -1,7 +1,7 @@
 {
   "name": "vachur",
   "productName": "Vachur",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "3파츠 리깅 버츄얼 (얼굴 트래킹)",
   "main": "main.js",
   "author": "j92253686-lgtm",
