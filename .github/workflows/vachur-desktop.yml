@@ -59,5 +59,5 @@ jobs:
           name: Vachur 데스크톱 v${{ github.run_number }}
           files: vachur-desktop/dist/*.exe
           body: |
-            - `Vachur-2.2.0-portable.exe`: 설치 없이 바로 실행
-            - `Vachur-2.2.0-setup.exe`: 설치형
+            - `Vachur-2.3.0-portable.exe`: 설치 없이 바로 실행
+            - `Vachur-2.3.0-setup.exe`: 설치형
